@@ -24,8 +24,8 @@ export async function POST(req: NextRequest) {
   }
 
   const db = new Client({ connectionString: process.env.SUPABASE_DB_URL! });
-  await db.connect();
   try {
+    await db.connect();
     // `is_active` vaut true par défaut pour TOUT agent_instance (dès
     // l'onboarding) — on ne le prend comme "prospection activée" que
     // combiné à la présence de prospectingCriteria (posé uniquement par
@@ -49,7 +49,13 @@ export async function POST(req: NextRequest) {
 
     const { taskId } = await launchSalesRunInternal(db, row.tenant_id, row.agent_instance_id);
     return NextResponse.json({ ranFor: row.tenant_id, taskId });
+  } catch (err) {
+    // Sans ça, une erreur remonte en 500 au corps vide : le cron externe
+    // échoue en boucle sans dire pourquoi (cf. runs en échec d'août 2026).
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("[cron/prospect]", err);
+    return NextResponse.json({ error: "cycle échoué", message }, { status: 500 });
   } finally {
-    await db.end();
+    await db.end().catch(() => {});
   }
 }
