@@ -11,5 +11,10 @@ jobs:
     steps:
       - name: Déclenche un cycle de prospection
         run: |
-          curl -sf -X POST "${{ secrets.SENTIA_APP_URL }}/api/cron/prospect" \
-            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"
+          code=$(curl -s -o /tmp/body.txt -w '%{http_code}' \
+            --max-time 90 -X POST "${{ secrets.SENTIA_APP_URL }}/api/cron/prospect" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}")
+          echo "HTTP $code"
+          cat /tmp/body.txt
+          echo
+          test "$code" = "200"
